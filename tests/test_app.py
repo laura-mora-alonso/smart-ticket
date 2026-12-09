@@ -9,6 +9,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SMARTTICKET_PASSWORD","test-only-password")
     monkeypatch.setenv("SMARTTICKET_USER","admin")
     monkeypatch.delenv("SMARTTICKET_AI_ENABLED",raising=False)
+    monkeypatch.delenv("SMARTTICKET_CLASSIFIER",raising=False)
     return TestClient(app.app)
 
 def test_authentication(client):
@@ -44,3 +45,20 @@ def test_ai_failure_falls_back(monkeypatch):
     def fail(*a,**kw): raise OSError("offline")
     monkeypatch.setattr(app,"urlopen",fail)
     assert app.classify_with_source("VPN outage","Network unavailable")==("Network","High","rules")
+
+def test_offline_ml_endpoint(client, monkeypatch):
+    monkeypatch.setenv("SMARTTICKET_CLASSIFIER","ml")
+    auth=("admin","test-only-password")
+    r=client.post("/api/tickets",json={"title":"Printer paper jam","description":"Printer cannot feed paper"},auth=auth)
+    assert r.status_code == 201
+    assert r.json()["category"] == "Hardware"
+    assert r.json()["classification_source"] == "ml"
+
+def test_local_model_evaluation():
+    from local_model import evaluate, MODEL, TRAINING, HELD_OUT
+    train_text={text for texts in TRAINING.values() for text in texts}
+    assert not any(text in train_text for _,text in HELD_OUT)
+    result=evaluate()
+    assert result["test_examples"] == 15
+    assert result["accuracy"] >= .70
+    assert MODEL.predict("xyzzy zzzz")=="Other"

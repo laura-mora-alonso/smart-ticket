@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
+from local_model import MODEL
 
 ROOT = Path(__file__).parent
 DB = Path(os.getenv("SMARTTICKET_DB", str(ROOT / "tickets.db")))
@@ -59,8 +60,14 @@ def classify(text: str):
     return category, priority
 
 def classify_with_source(title: str, description: str):
-    """Use OpenAI only if explicitly enabled. Never send secrets in demo input."""
-    fallback = (*classify(title + " " + description), "rules")
+    """Select an offline learned model, opt-in OpenAI, or deterministic rules."""
+    text = title + " " + description
+    rule_category, rule_priority = classify(text)
+    fallback = (rule_category, rule_priority, "rules")
+    if os.getenv("SMARTTICKET_CLASSIFIER") == "ml":
+        category = MODEL.predict(text)
+        # Keep urgent/security priority deterministic; the learned model predicts category only.
+        return category, "High" if category == "Security" else rule_priority, "ml"
     key = os.getenv("OPENAI_API_KEY")
     model = os.getenv("SMARTTICKET_AI_MODEL")
     if os.getenv("SMARTTICKET_AI_ENABLED") != "1" or not key or not model:
