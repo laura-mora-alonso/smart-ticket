@@ -1,35 +1,20 @@
 # SmartTicket
 
-A local IT helpdesk prototype built with Python, FastAPI, SQLite and vanilla JavaScript.
+Authenticated single-operator IT helpdesk prototype with FastAPI, SQLite and JavaScript. Create tickets, suggest categories and priorities, change status and review metrics.
 
-## Features
-- Create and list support tickets, with persistent storage.
-- Suggest a category and priority using transparent keyword rules.
-- Update ticket status and filter the incident list.
-- View dashboard metrics and explore the REST API at `/docs`.
+## Run locally
+Python 3.10+. Create a virtual environment and install `pip install -r requirements.txt`.
 
-## Getting started
-Requires Python 3.10+.
+Set `SMARTTICKET_PASSWORD` to a strong local password; `SMARTTICKET_USER` defaults to `admin`. Example (PowerShell): `$env:SMARTTICKET_PASSWORD = 'replace-with-a-strong-password'`. Start `python -m uvicorn app:app --reload` and open http://127.0.0.1:8000. The browser prompts for credentials. Do not commit credentials.
 
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-python -m uvicorn app:app --reload
-```
+## Optional real AI integration
+The default classifier uses deterministic keyword rules. To enable OpenAI classification, set `SMARTTICKET_AI_ENABLED=1`, `OPENAI_API_KEY` and `SMARTTICKET_AI_MODEL` (a model available to your API account that supports JSON mode). The backend sends ticket title and description to OpenAI only in this mode. Use fictional data; review the provider's privacy and billing terms before processing any real data. Output is checked against allowed values; errors fall back to rules. No API key is included. Live provider integration has not been exercised with real credentials.
 
-Open http://localhost:8000. Run the included tests with `python -m pytest`.
+## Tests
+`python -m pytest` includes authorization, ticket lifecycle, mocked AI and fallback tests. 
 
 ## Docker
-```bash
-docker build -t smart-ticket .
-docker run --rm -p 127.0.0.1:8000:8000 smart-ticket
-```
-The container database is temporary unless storage is mounted.
+`docker build -t smart-ticket .` then `docker run --rm -e SMARTTICKET_PASSWORD -p 127.0.0.1:8000:8000 smart-ticket` after exporting the password. Mount storage and set SMARTTICKET_DB to persist the database across container removal.
 
-## Architecture
-Browser UI → FastAPI REST endpoints → SQLite. Classification is a pure Python function, separate from persistence. SQL queries use bound parameters; frontend renders user text through textContent.
-
-## Project status
-Early MVP. The current classifier is rule-based, not an AI model. Authentication, user management, LLM integration, deployment hardening and a richer frontend are future extensions. Do not expose this unauthenticated prototype to the public internet or enter confidential data. Tests are included but have not yet been executed as part of this initial upload.
+## Limitations
+Single shared operator login (HTTP Basic over local connection), not a multi-user authorization system. Do not expose to the public internet without HTTPS, rate limiting, access controls and a security review. The browser portfolio demo is separate and uses fictional examples, not this server.
